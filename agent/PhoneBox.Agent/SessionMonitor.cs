@@ -32,6 +32,7 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
 ///  - Gentle Shell (opt-in): recent sessions from the JSONL files under ~/.gentle-shell/agent/sessions (Gentle Shell
 ///    is Pi with its own agent folder, so it is read by the same reader and shown as its own tool)
 ///  - Vibe (opt-in): recent sessions from Mistral Vibe's unified session store ($VIBE_HOME/logs/session/unified/ or ~/.vibe/logs/session/unified/)
+///  - Devin (opt-in): open sessions from the Devin CLI's sessions.db, while their session lock is held
 /// </summary>
 public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigStore? config = null) : BackgroundService
 {
@@ -82,7 +83,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var pi = config?.Get().Pi.ShareSessionTitles ?? false;
         var gentleShell = config?.Get().GentleShell.ShareSessionTitles ?? false;
         var vibe = config?.Get().Vibe.ShareSessionTitles ?? false;
-        if (claude && opencode && antigravity && pi && gentleShell && vibe) return all;
+        var devin = config?.Get().Devin.ShareSessionTitles ?? false;
+        if (claude && opencode && antigravity && pi && gentleShell && vibe && devin) return all;
         return all.Select(s => s.Tool switch
         {
             "claude" when !claude => s with { Title = null },
@@ -91,6 +93,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             "pi" when !pi => s with { Title = null },
             "gentle-shell" when !gentleShell => s with { Title = null },
             "vibe" when !vibe => s with { Title = null },
+            "devin" when !devin => s with { Title = null },
             _ => s,
         }).ToList();
     }
@@ -165,6 +168,12 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             else
             {
                 ClearVibeCache();
+            }
+            // Devin sessions are off until Settings › General › Devin sessions is enabled.
+            if (config?.Get().Devin.Sessions == true)
+            {
+                try { list.AddRange(ReadDevin(titles: config!.Get().Devin.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("devin sessions: {Msg}", ex.Message); }
             }
             // Claude Code and Cursor inside WSL (Windows only; each off until its "Also watch … in WSL" is on)
             var cfg = config?.Get();

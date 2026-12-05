@@ -125,7 +125,11 @@ if (OperatingSystem.IsMacOS())
 if (OperatingSystem.IsLinux()) builder.Services.AddHostedService<SessionEnvironment>();
 #endif
 builder.Services.AddSingleton<CommandRunner>();
-builder.Services.AddSingleton<ApprovalStore>();
+// the finished permission prompts go to approval-history.json next to config.json, for the settings page's
+// "Recent requests" list; the store's own constructor leaves the history off, so tests write nothing here
+builder.Services.AddSingleton(sp => new ApprovalStore(
+    sp.GetRequiredService<PushStore>(), sp.GetRequiredService<ILogger<ApprovalStore>>(), TimeProvider.System,
+    historyPath: Path.Combine(AppPaths.ConfigDir, "approval-history.json")));
 builder.Services.AddSingleton<HomeAssistant>();
 builder.Services.AddSingleton<AppConsole>();
 builder.Services.AddSingleton<Dictation>();
@@ -1289,6 +1293,25 @@ app.MapGet("/api/pi/hook", () =>
 app.MapPost("/api/pi/hook", (ConfigStore cfg) => PiHook.ConfigureAll(true, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/pi/hook", (ConfigStore cfg) => PiHook.ConfigureAll(false, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 
+// Devin PermissionRequest hook (local only): the same phone decision in Devin's own output shape
+// ({"decision":"approve"|"block"}); an empty response leaves Devin's normal prompt in place.
+app.MapPost(DevinHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
+{
+    JsonElement input;
+    try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
+    catch (JsonException) { return Results.Text(""); }
+    var output = await DevinHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
+    return output is null ? Results.Text("") : Results.Json(output);
+});
+app.MapGet("/api/devin/hook", () => Results.Json(new { installed = DevinHook.Installed(), path = DevinHook.ConfigPath }));
+app.MapPost("/api/devin/hook", (ConfigStore cfg) => DevinHook.Configure(true, Port, cfg.Get().Devin.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+app.MapDelete("/api/devin/hook", (ConfigStore cfg) => DevinHook.Configure(false, Port, cfg.Get().Devin.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+
+// The settings page's "Recent requests" list and its Clear (local only: under /api/settings, which the phone's
+// paths never reach — the entries hold the same commands and paths the cards did).
+app.MapGet("/api/settings/approvals", (ApprovalStore approvals) => Results.Json(new { items = approvals.History() }));
+app.MapDelete("/api/settings/approvals", (ApprovalStore approvals) => { approvals.ClearHistory(); return Results.Ok(); });
+
 // Permission prompts waiting for the phone (posted by an AI coding agent hook).
 // now is this agent's clock in epoch ms: the phone's countdown and lock check compare the
 // cards' expiresAt against the agent's now (via its own clock plus the offset), so a phone
@@ -1297,6 +1320,9 @@ app.MapGet("/api/approvals", (ApprovalStore a) =>
     Results.Json(new { items = a.Snapshot(), now = a.AgentNow() }));
 app.MapPost("/api/approvals/{id}", (string id, string decision, string? value, ApprovalStore a) =>
     a.Decide(id, decision, value) ? Results.Ok() : Results.NotFound());
+// The finished prompts, for the sessions widget's per-session request history. Under /api/approvals, so the phone
+// reaches it like the cards themselves; the entries hold the same details a card did, nothing more.
+app.MapGet("/api/approvals/history", (ApprovalStore a) => Results.Json(new { items = a.History() }));
 
 // Spectrum bars widget: each call keeps audio capture running for a few seconds and returns the latest bands
 // (the live stream also sends them as "spectrum" events; panels without the stream poll this instead).

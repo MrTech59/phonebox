@@ -1263,6 +1263,7 @@ export const Q_STYLE = {
   claude: { color: '#d97757', light: '#8f432d', logo: '✳' },
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
+  devin: { color: '#a78bfa', light: '#4c1d95', logo: '◈' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
   ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
 };

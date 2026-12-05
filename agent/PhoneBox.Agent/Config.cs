@@ -51,6 +51,8 @@ public sealed class AgentConfig
     public WorkBuddyConfig WorkBuddy { get; set; } = new();
     /// <summary>Cursor agent-transcript sessions on the AI sessions widget (off by default).</summary>
     public CursorConfig Cursor { get; set; } = new();
+    /// <summary>Devin permission prompts on the phone (off by default; needs the Devin hook, see Settings › General).</summary>
+    public DevinConfig Devin { get; set; } = new();
     /// <summary>Clipboard sharing with the paired phone (macOS only; off by default).</summary>
     public BridgeConfig Bridge { get; set; } = new();
     /// <summary>Optional sources of the Device batteries widget.</summary>
@@ -221,6 +223,13 @@ public sealed class AgentConfig
     /// Ollama is not in the default provider list, so this stays false until someone picks it.
     /// </summary>
     public bool ShowOllamaQuota() => ShowProviderQuota("ollama");
+
+    /// <summary>
+    /// True when an enabled page (including enabled Smart Stack children) shows Devin quotas: a Quotas or CodexBar
+    /// widget, or a Clock with its status line, whose providers include Devin, or a Quota ring set to Devin.
+    /// Devin is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowDevinQuota() => ShowProviderQuota("devin");
 
     private bool ShowProviderQuota(string id) => Widgets(enabledPagesOnly: true)
         .Any(w => w.Type switch
@@ -529,6 +538,23 @@ public sealed class CursorConfig
     /// (needs the Cursor hook, see Settings › General). Cursor's hook runs before every command, also the ones it would
     /// run by itself, and waits for the phone while one is connected, so this stays off until you turn it on.</summary>
     public bool PhoneApprovals { get; set; }
+}
+
+public sealed class DevinConfig
+{
+    /// <summary>Show Devin permission prompts on the phone (needs the Devin hook in the user config.json, installed
+    /// from Settings › General). Off by default: letting the phone approve tool calls is opt-in.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool PhoneApprovals { get; set; }
+    /// <summary>Only use the phone when the PC has been idle for a minute (the prompt is on the screen otherwise).</summary>
+    public bool OnlyWhenAway { get; set; }
+    /// <summary>How long the phone may answer before Devin asks in its normal UI.</summary>
+    public int TimeoutSec { get; set; } = 90;
+    /// <summary>Show recent Devin sessions on the AI sessions widget (off by default, like Cursor's).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Devin session's title on the phone. The title is drawn from the conversation, so it
+    /// stays off the phone until you turn it on, like the other agents'.</summary>
+    public bool ShareSessionTitles { get; set; }
 }
 
 public sealed class BatteriesConfig
@@ -1217,8 +1243,8 @@ public sealed partial class ConfigStore(string path)
         c.Weather.Model = WeatherModelJsonConverter.Normalize(c.Weather.Model);
         c.CodexBar ??= new();
         // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama,
-        // cb_opencode). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "opencode").Distinct().ToArray();
+        // cb_opencode, cb_devin). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "opencode" or "devin").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
@@ -1288,6 +1314,8 @@ public sealed partial class ConfigStore(string path)
             .Where(x => x.key is not null && x.key != defaultClaude)
             .DistinctBy(x => x.key).Select(x => x.d).DistinctBy(d => d.Label, StringComparer.OrdinalIgnoreCase).Take(10).ToArray();
         c.Cursor ??= new();
+        c.Devin ??= new();
+        c.Devin.TimeoutSec = Math.Clamp(c.Devin.TimeoutSec, 10, 3600);
         c.Batteries ??= new();
         c.Pi ??= new();
         c.GentleShell ??= new();

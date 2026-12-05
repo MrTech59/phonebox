@@ -83,7 +83,8 @@ public static class ClaudeHook
         var detail = last is { Length: > 0 } ? (last.Length > 3000 ? last[..3000] + "…" : last)
             : "Claude Code finished its turn. Type what it should do next, or let this card go.";
         var a = new Approval(ApprovalStore.NewId(), "Claude Code", sessionId, project, cwd.Length <= 1000 ? cwd : "…" + cwd[^999..],
-            ReplyTitle, detail, null, now, now + Math.Clamp(c.TimeoutSec, 10, 3600) * 1000L, "question", Custom: true, Reply: true);
+            ReplyTitle, detail, null, now, now + Math.Clamp(c.TimeoutSec, 10, 3600) * 1000L, "question", Custom: true, Reply: true)
+        { SessionRef = session?.Id ?? "claude:" + sessionId };
         var answer = await approvals.AskAsync(a, aborted);
         // Done completes the card with no answer (see ApprovalStore.Decide), so any text here is a reply, even "skip"
         return answer is { Length: > 0 } ? answer : null;
@@ -339,7 +340,12 @@ public static class ClaudeHook
         return new Approval(ApprovalStore.NewId(), source, sessionId, project, shownCwd, ToolTitle(tool), question ? QuestionDetail(ti) : Detail(tool, ti),
             ti.ValueKind == JsonValueKind.Object ? Str(ti, "description") : null, now, now + Math.Clamp(timeoutSec ?? c.TimeoutSec, 10, 3600) * 1000L,
             question ? "question" : "permission", HighRisk: !question && IsHighRisk(tool),
-            Options: question ? choices : null, Custom: question && choices is not null && typed);
+            Options: question ? choices : null, Custom: question && choices is not null && typed)
+        {
+            // the id the sessions widget lists the chat under: the monitor's own when it sees the session, else the
+            // same prefixed id the monitor would give it ("claude:" + the hook's session_id)
+            SessionRef = session?.Id ?? (sessionPrefix is { Length: > 0 } && sessionId.Length > 0 ? sessionPrefix + sessionId : null),
+        };
     }
 
     /// <summary>

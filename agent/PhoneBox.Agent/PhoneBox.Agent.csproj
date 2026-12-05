@@ -48,6 +48,7 @@
 
   <ItemGroup>
     <!-- QR codes for pairing a phone over Wi-Fi (settings page) -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <!-- the MQTT client (Settings › General › MQTT); exact version, the broker package is test-only -->
     <PackageReference Include="MQTTnet" Version="[5.2.0.1603]" />
@@ -84,25 +85,20 @@
     <IncludeNativeLibrariesForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
-  <Target Name="BuildMacPasteboard" Inputs="$(MacPasteboardSource)" Outputs="$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib"
-          Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+  <Target Name="BuildMacPasteboard" Inputs="$(MacPasteboardSource)" Outputs="$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib" Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <MakeDir Directories="$(IntermediateOutputPath)" />
     <Exec Command="/usr/bin/clang -dynamiclib -O2 -fobjc-exceptions -framework Foundation $(MacPasteboardArch) -o &quot;$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib&quot; &quot;$(MacPasteboardSource)&quot;" />
   </Target>
 
-  <Target Name="IncludeMacPasteboard" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildMacPasteboard"
-          Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+  <Target Name="IncludeMacPasteboard" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildMacPasteboard" Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <ItemGroup>
-      <None Include="$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib" Link="libPhoneBoxPasteboard.dylib"
-            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <None Include="$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib" Link="libPhoneBoxPasteboard.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 
-  <Target Name="ClassifyMacPasteboardForBundle" BeforeTargets="_ComputeFilesToBundle"
-          Condition="'$(PublishSingleFile)' == 'true' and $([MSBuild]::IsOSPlatform('OSX'))">
+  <Target Name="ClassifyMacPasteboardForBundle" BeforeTargets="_ComputeFilesToBundle" Condition="'$(PublishSingleFile)' == 'true' and $([MSBuild]::IsOSPlatform('OSX'))">
     <ItemGroup>
-      <ResolvedFileToPublish Update="@(ResolvedFileToPublish->WithMetadataValue('RelativePath', 'libPhoneBoxPasteboard.dylib'))"
-                             AssetType="native" />
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish-&gt;WithMetadataValue('RelativePath', 'libPhoneBoxPasteboard.dylib'))" AssetType="native" />
     </ItemGroup>
   </Target>
 </Project>

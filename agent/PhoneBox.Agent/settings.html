@@ -1085,6 +1085,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
       </div>
 
+      <div class="card" data-status="devin.sessions" data-area="ai">
+        <h3 data-i18n="s.devin.title">Devin sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.devin.hint">Show open Devin sessions on the AI sessions widget (off by default). A session counts as open while the Devin app or CLI holds its lock; only session metadata is kept — prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="devin.sessions" aria-labelledby="devinSessionsLabel"><span></span></label> <span id="devinSessionsLabel" data-i18n="s.devin.sessions">Show Devin sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="devin.shareSessionTitles"> <span data-i18n="s.devin.shareSessionTitles">Show Devin session titles on the phone (Devin writes a title for each session)</span></label>
+      </div>
+
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>
@@ -1104,7 +1111,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
       <div class="card" data-area="ai">
         <h3 data-i18n="s.approvals.title">AI coding agent permission prompts</h3>
-        <p class="hint" style="margin:0 0 12px" data-i18n-html="s.approvals.hint">When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n-html="s.approvals.hint">When an AI coding agent asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.</p>
         <div class="row" style="margin-bottom:8px"><b style="min-width:92px" data-i18n="s.approvals.codex">Codex</b><button class="btn" id="codexHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="codexHookState"></span></div>
         <p class="hint" id="codexHookTrust" style="display:none;margin:-2px 0 12px 100px" data-i18n-html="s.approvals.codexTrust">Required once: start a new Codex session, then trust the PhoneBox hook in <b>Settings › Hooks</b> (desktop) or <code>/hooks</code> (CLI).</p>
         <div class="row" style="margin-bottom:12px"><b style="min-width:92px" data-i18n="s.approvals.claude">Claude Code</b><button class="btn" id="claudeHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="claudeHookState"></span></div>
@@ -1161,6 +1168,17 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.pi.approvalsHint">Every bash, write and edit tool call reaches the phone, a read-only command like pwd included. With no phone, no answer, or PhoneBox closed, the call goes ahead as usual. Install hook writes a small Pi extension into each agent folder it finds; Remove hook deletes it.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="pi.phoneApprovals" aria-labelledby="piAskOnPhoneLabel"><span></span></label> <span id="piAskOnPhoneLabel" data-i18n="s.pi.askOnPhone">Ask on the phone for Pi</span></div>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gentleShell.phoneApprovals" aria-labelledby="gentleShellAskOnPhoneLabel"><span></span></label> <span id="gentleShellAskOnPhoneLabel" data-i18n="s.gentleShell.askOnPhone">Ask on the phone for Gentle Shell</span></div>
+
+        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">Devin</b><button class="btn" id="devinHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="devinHookState"></span></div>
+        <p class="hint" style="margin:-2px 0 12px" data-i18n="s.devin.approvalsHint">Devin's PermissionRequest hook sends each tool permission prompt to the phone in Devin CLI, Devin Desktop and cloud sessions. Install hook adds it once to the Devin user config (config.json under %APPDATA%\devin on Windows, ~/.config/devin elsewhere); Remove hook deletes it. With no phone, no answer, or PhoneBox closed, Devin asks in its normal UI as usual.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="devin.phoneApprovals" aria-labelledby="devinAskOnPhoneLabel"><span></span></label> <span id="devinAskOnPhoneLabel" data-i18n="s.devin.askOnPhone">Ask on the phone for Devin</span></div>
+        <label class="check"><input type="checkbox" data-bind="devin.onlyWhenAway"> <span data-i18n="s.claude.onlyWhenAway">Only when I am away from the PC (no keyboard or mouse for a minute)</span></label>
+        <div class="field" style="max-width:260px;margin-top:12px"><label for="devinTimeout" data-i18n="s.claude.timeout">Seconds to answer before the terminal takes over</label><input id="devinTimeout" type="number" min="10" max="3600" data-bind="devin.timeoutSec" data-type="int"></div>
+        <p class="hint" style="margin:4px 0 0" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
+
+        <div class="row" style="margin:16px 0 8px"><b data-i18n="s.approvals.history">Recent requests</b><button class="btn sm" id="approvalHistoryClear" data-i18n="s.approvals.historyClear" hidden>Clear</button></div>
+        <p class="hint" id="approvalHistoryNone" style="margin:0" data-i18n="s.approvals.historyNone">No permission requests yet.</p>
+        <div id="approvalHistoryList"></div>
       </div>
 
       <div class="card" data-area="ai">
@@ -1174,10 +1192,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label class="check"><input type="checkbox" id="cb_grok"> Grok</label>
             <label class="check"><input type="checkbox" id="cb_ollama"> Ollama</label>
             <label class="check"><input type="checkbox" id="cb_opencode"> OpenCode</label>
+            <label class="check"><input type="checkbox" id="cb_devin"> Devin</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
           <span class="hint" data-i18n="s.quotas.ollamaHint">Ollama (off by default) needs an API key: create one at ollama.com/settings/keys and paste it below, or set the OLLAMA_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks ollama.com only while an enabled page shows Ollama quotas, and never sends the key to the phone or the log.</span>
+          <span class="hint" data-i18n="s.quotas.devinHint">Devin (off by default) reads the daily and weekly quotas of the Devin desktop app's sign-in on this computer (or app.devin.ai in a browser is not used). PhoneBox asks app.devin.ai only while an enabled page shows Devin quotas, and never sends the token to the phone or the log.</span>
         </div>
         <div class="grid2" style="margin-top:8px">
           <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
@@ -1736,10 +1756,10 @@ function deckCols() {
 // A Clock or AI quotas widget without a Providers list of its own follows the shared one in AI quotas › Tracked AI
 // services (#351): new widgets and templates are saved without one, and the panel and the agent read it the same way.
 const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
-// The providers ticked when nothing is saved yet. Ollama is known but not among them: it needs an API key and asks an
-// online service, so it is off until someone ticks it (Config.cs keeps the same default).
+// The providers ticked when nothing is saved yet. Ollama and Devin are known but not among them: Ollama needs an API
+// key and Devin needs the desktop app's sign-in, so both are off until someone ticks them (Config.cs keeps the same default).
 const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok'];
-const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'devin'];
 const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
@@ -5435,19 +5455,20 @@ async function loadInfo() {
     $('restartBtn').hidden = !lan.restartNeeded;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
-    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook] = await Promise.all([
+    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook, devinHook] = await Promise.all([
       fetch('/api/claude/hook').then((r) => r.json()),
       fetch('/api/codex/hook').then((r) => r.json()),
       fetch('/api/cursor/hook').then((r) => r.json()),
       fetch('/api/workbuddy/hook').then((r) => r.json()),
       fetch('/api/pi/hook').then((r) => r.json()),
+      fetch('/api/devin/hook').then((r) => r.json()),
     ]);
     // Cursor's hook can sit in several places (Windows and each running WSL distro): list the ones that have it
     cursorHook.path = (cursorHook.paths || []).filter((p) => p.installed).map((p) => p.path).join(', ');
     renderClaudeHookTargets(claudeHook.paths || []);
     // with other accounts, "Installed in" names the files that have it, like Cursor's
     if ((claudeHook.paths || []).length > 1) claudeHook.path = claudeHook.paths.filter((p) => p.installed).map((p) => p.path).join(', ');
-    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook]]) {
+    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook], ['devin', devinHook]]) {
       $(`${name}HookState`).textContent = hk.installed ? t('s.claude.installedIn', { path: hk.path }) : t('s.claude.notInstalled');
       const btn = $(`${name}HookBtn`);
       btn.dataset.i18n = hk.installed ? 's.claude.removeHook' : 's.claude.installHook';
@@ -5455,6 +5476,7 @@ async function loadInfo() {
       btn.dataset.installed = hk.installed ? '1' : '';
     }
     $('codexHookTrust').style.display = codexHook.installed ? '' : 'none';
+    loadApprovalHistory();
     $('info').replaceChildren(
       h('dt', { id: 'advancedVersionLabel' }, tc('Version')), h('dd', {}, i.version),
       h('dt', {}, t('s.adv.settingsFile')), h('dd', {}, h('code', {}, i.configPath)),
@@ -5487,6 +5509,7 @@ function fillDefaults() {
   cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
   cfg.vibe = { sessions: false, shareSessionTitles: false, ...cfg.vibe };
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
+  cfg.devin = { sessions: false, shareSessionTitles: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, ...cfg.devin };
 }
 
 async function load({ keepView = false } = {}) {
@@ -5714,7 +5737,7 @@ $('restartBtn').onclick = async () => {
   };
   setTimeout(wait, 1500);
 };
-for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}HookBtn`).onclick = async () => {
+for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi', 'devin']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
@@ -5722,9 +5745,38 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
   const r = await fetch(`/api/${name}/hook`, { method: remove ? 'DELETE' : 'POST' });
   const j = await r.json().catch(() => ({}));
   const successKey = remove ? 's.approvals.hookRemoved' : name === 'codex' ? 's.approvals.codexHookInstalled' : 's.approvals.hookInstalled';
-  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi' }[name] || 'Claude Code' }))
+  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi', devin: 'Devin' }[name] || 'Claude Code' }))
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
+};
+// ---------------------------------------------------------------- permission request history (same card)
+// Every prompt the phone was offered and how it ended (the answer, or expired / cancelled / answered on the PC /
+// no phone), newest first, kept in approval-history.json on this computer. /api/settings/approvals is local only.
+const APPROVAL_OUTCOMES = {
+  allow: 's.approvals.outcome.allow', deny: 's.approvals.outcome.deny', always: 's.approvals.outcome.always',
+  skip: 's.approvals.outcome.skip', done: 's.approvals.outcome.done', expired: 's.approvals.outcome.expired',
+  cancelled: 's.approvals.outcome.cancelled', computer: 's.approvals.outcome.computer', 'no-phone': 's.approvals.outcome.noPhone',
+};
+async function loadApprovalHistory() {
+  let items = [];
+  try {
+    const r = await fetch('/api/settings/approvals', { cache: 'no-store' });
+    if (r.ok) items = (await r.json()).items || [];
+  } catch (_) {}
+  $('approvalHistoryNone').hidden = items.length > 0;
+  $('approvalHistoryClear').hidden = items.length === 0;
+  $('approvalHistoryList').replaceChildren(...items.map((e) => {
+    const outcome = APPROVAL_OUTCOMES[e.outcome] ? t(APPROVAL_OUTCOMES[e.outcome]) : e.outcome; // a question's answer is its own text
+    return h('div', { class: 'row', style: 'margin:2px 0;gap:8px;align-items:baseline' },
+      h('span', { class: 'hint', style: 'flex:none', title: new Date(e.at).toLocaleString() }, new Date(e.at).toLocaleTimeString()),
+      h('b', {}, e.source), h('span', {}, e.tool),
+      h('span', { class: 'hint', style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, e.project || ''),
+      h('span', { class: 'hint', title: e.detail || '' }, [outcome, e.detail].filter(Boolean).join(' — ')));
+  }));
+}
+$('approvalHistoryClear').onclick = async () => {
+  await fetch('/api/settings/approvals', { method: 'DELETE' }).catch(() => {});
+  loadApprovalHistory();
 };
 // ---------------------------------------------------------------- WorkBuddy's Allow always (Settings › General)
 // What the phone's Always allow remembered, workspace and tool, with Forget per row and Forget all. Read and cleared

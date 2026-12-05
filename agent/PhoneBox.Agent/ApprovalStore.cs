@@ -22,7 +22,12 @@ namespace PhoneBox.Agent;
 public sealed record Approval(string Id, string Source, string Session, string Project, string Cwd, string Tool, string Detail,
     string? Description, long CreatedAt, long ExpiresAt, string Kind = "permission",
     ApprovalOption[]? Options = null, bool Custom = false, bool Always = false,
-    long AlwaysNotBefore = 0, string? AlwaysPattern = null, bool HighRisk = false, bool Reply = false);
+    long AlwaysNotBefore = 0, string? AlwaysPattern = null, bool HighRisk = false, bool Reply = false)
+{
+    /// <summary>The session's id as the phone's sessions widget knows it ("claude:…", "cursor:…"), so the request
+    /// history can be filed under that session; null when the hook's session id does not map to a watched session.</summary>
+    public string? SessionRef { get; init; }
+}
 
 /// <summary>One answer an agent question can be answered with.</summary>
 public sealed record ApprovalOption(string Value, string Label, string? Description);
@@ -32,12 +37,29 @@ public sealed record ApprovalOption(string Value, string Label, string? Descript
 /// phone shows Allow / Deny and posts the decision back. If no phone is around, or nobody answers in time, the request
 /// ends without a decision and the coding agent asks in its normal UI as usual.
 /// </summary>
-public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
+public sealed class ApprovalStore
 {
-    private readonly TimeProvider _clock = TimeProvider.System;
-    internal ApprovalStore(PushStore events, ILogger<ApprovalStore> log, TimeProvider clock) : this(events, log) => _clock = clock;
+    private readonly PushStore events;
+    private readonly ILogger<ApprovalStore> log;
+    private readonly TimeProvider _clock;
+    private readonly ApprovalHistoryStore? _history;
 
-    private sealed record Pending(Approval Approval, TaskCompletionSource<string?> Decision);
+    public ApprovalStore(PushStore events, ILogger<ApprovalStore> log) : this(events, log, TimeProvider.System, null) { }
+
+    internal ApprovalStore(PushStore events, ILogger<ApprovalStore> log, TimeProvider clock, string? historyPath = null)
+    {
+        this.events = events;
+        this.log = log;
+        _clock = clock;
+        _history = historyPath is { Length: > 0 } ? new ApprovalHistoryStore(historyPath) : null;
+    }
+
+    private sealed record Pending(Approval Approval, TaskCompletionSource<string?> Decision)
+    {
+        /// <summary>How a wait that ends without the phone's answer really ended ("computer", "done"); the timeout
+        /// and the cancel are told apart by the token instead.</summary>
+        public string? Outcome { get; set; }
+    }
     private readonly ConcurrentDictionary<string, Pending> _pending = new();
 
     /// <summary>When the phone last polled the agent; approvals are only offered to a phone that is actually there.</summary>
@@ -56,6 +78,13 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
         var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
         return _pending.Values.Select(p => p.Approval).Where(a => a.ExpiresAt > now).OrderBy(a => a.CreatedAt).ToList();
     }
+
+    /// <summary>The finished requests for the settings page's "Recent requests" list (newest first); empty while no
+    /// history file is configured (tests).</summary>
+    public IReadOnlyList<ApprovalHistoryStore.Entry> History() => _history?.All() ?? [];
+
+    /// <summary>Forgets the recorded requests (the settings page's Clear).</summary>
+    public void ClearHistory() => _history?.Clear();
 
     /// <summary>This agent's clock in epoch milliseconds; the phone's countdown is corrected by
     /// the offset between this and its own clock, so a drifting phone clock never locks a card
@@ -79,6 +108,14 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
     public void RememberedAlways(string source, string tool, string folder) =>
         log.LogInformation("{Source} Allow always remembered: {Tool} in {Folder}", source, tool, folder);
 
+    /// <summary>Every request AskAsync took is in the history once, with how it ended: the phone's answer, or
+    /// "no-phone" when there was no phone to offer it to.</summary>
+    private void Record(Approval a, string outcome)
+    {
+        try { _history?.Add(a, outcome); }
+        catch (Exception ex) { log.LogDebug(ex, "approval history: could not record {Id}", a.Id); }
+    }
+
     public async Task<string?> AskAsync(Approval a, CancellationToken aborted)
     {
         if (!PhoneConnected)
@@ -87,13 +124,15 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
             var seen = Interlocked.Read(ref PhoneLastSeen);
             Skipped(a.Source, seen == 0 ? "the phone has not been seen since the agent started"
                 : $"the phone was last seen {Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - seen) / 1000} s ago");
+            Record(a, "no-phone");
             return null;
         }
-        if (a.ExpiresAt <= _clock.GetUtcNow().ToUnixTimeMilliseconds()) return null;
+        if (a.ExpiresAt <= _clock.GetUtcNow().ToUnixTimeMilliseconds()) { Record(a, "expired"); return null; }
         var pending = new Pending(a, new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously));
         _pending[a.Id] = pending;
         events.Emit("approval", JsonSerializer.SerializeToElement(new { id = a.Id }));
         log.LogInformation("approval {Id}: {Tool} in {Project} sent to the phone", a.Id, a.Tool, a.Project);
+        string? result;
         try
         {
             // exactly the time left: Decide refuses an answer from the expiry on, so waiting longer only delays the terminal
@@ -103,9 +142,9 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
             // The decision task is the one outcome: a timeout or cancel closes it with null, so a Decide that loses
             // the race reports false; a Decide that won before this line is returned even though the wait ended.
             pending.Decision.TrySetResult(null);
-            return await pending.Decision.Task;
+            result = await pending.Decision.Task;
         }
-        catch (OperationCanceledException) { pending.Decision.TrySetResult(null); return null; }
+        catch (OperationCanceledException) { pending.Decision.TrySetResult(null); result = null; }
         finally
         {
             // Only this ask's own pending entry goes: a withdrawn offer whose id was re-offered in the meantime
@@ -114,6 +153,10 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
                 _pending.TryRemove(new KeyValuePair<string, Pending>(a.Id, current));
             events.Emit("approval-done", JsonSerializer.SerializeToElement(new { id = a.Id }));
         }
+        // the phone's answer wins; a wait that ended without one says why (Withdraw and Done mark theirs on the
+        // pending, the timeout and the cancel are told apart by the token)
+        Record(a, result ?? pending.Outcome ?? (aborted.IsCancellationRequested ? "cancelled" : "expired"));
+        return result;
     }
 
     public bool Decide(string id, string decision, string? value = null)
@@ -132,7 +175,8 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
         {
             // Done on a reply card ends the wait with no answer at all, so it can never be mistaken for a reply that
             // reads "skip"
-            if (!p.Decision.TrySetResult(null)) return false;
+            p.Outcome = "done";
+            if (!p.Decision.TrySetResult(null)) { p.Outcome = null; return false; }
             log.LogInformation("approval {Id}: {Decision} from the phone", id, decision);
             return true;
         }
@@ -184,8 +228,10 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
             if (a.Source != source || a.Session != session) continue;
             if (tool is not null && (a.Tool != tool || a.Detail != detail)) continue;
             if (exceptTool is not null && a.Tool == exceptTool) continue;
-            // AskAsync wakes with no decision, drops the pending entry and tells the phone (approval-done)
-            if (!p.Decision.TrySetResult(null)) continue;
+            // AskAsync wakes with no decision, drops the pending entry and tells the phone (approval-done); the
+            // outcome it records is "computer": the agent went on without the phone
+            p.Outcome = "computer";
+            if (!p.Decision.TrySetResult(null)) { p.Outcome = null; continue; }
             n++;
             log.LogInformation("approval {Id}: answered on the computer, removed from the phone", a.Id);
         }

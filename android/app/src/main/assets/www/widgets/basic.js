@@ -787,8 +787,8 @@ W.sessions = {
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.status === 'completed' ? t('sess.completed') : s.status === 'failed' ? t('sess.failed') : s.status === 'stopped' ? t('sess.stopped') : s.status === 'unknown' ? tp('unknown') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
     // The tool each session comes from: one glyph in the list, a glyph and a name in the details panel.
-    const toolIcon = (tool) => tool === 'claude' ? '✳' : tool === 'codex' ? '◎' : tool === 'cursor' ? '◆' : tool === 'opencode' ? '◈' : tool === 'antigravity' ? Q_STYLE.antigravity.logo : tool === 'grok' ? Q_STYLE.grok.logo : tool === 'workbuddy' ? '❖' : tool === 'pi' ? 'π' : tool === 'gentle-shell' ? '❯' : tool === 'vibe' ? '◇' : '◎';
-    const toolTitle = (tool) => tool === 'claude' ? 'Claude Code' : tool === 'codex' ? 'Codex' : tool === 'cursor' ? 'Cursor' : tool === 'opencode' ? 'OpenCode' : tool === 'antigravity' ? 'Antigravity' : tool === 'grok' ? 'Grok' : tool === 'workbuddy' ? 'WorkBuddy' : tool === 'pi' ? 'Pi' : tool === 'gentle-shell' ? 'Gentle Shell' : tool === 'vibe' ? 'Mistral Vibe' : 'Codex';
+    const toolIcon = (tool) => tool === 'claude' ? '✳' : tool === 'codex' ? '◎' : tool === 'cursor' ? '◆' : tool === 'opencode' ? '◈' : tool === 'antigravity' ? Q_STYLE.antigravity.logo : tool === 'grok' ? Q_STYLE.grok.logo : tool === 'workbuddy' ? '❖' : tool === 'pi' ? 'π' : tool === 'gentle-shell' ? '❯' : tool === 'vibe' ? '◇' : tool === 'devin' ? 'D' : '◎';
+    const toolTitle = (tool) => tool === 'claude' ? 'Claude Code' : tool === 'codex' ? 'Codex' : tool === 'cursor' ? 'Cursor' : tool === 'opencode' ? 'OpenCode' : tool === 'antigravity' ? 'Antigravity' : tool === 'grok' ? 'Grok' : tool === 'workbuddy' ? 'WorkBuddy' : tool === 'pi' ? 'Pi' : tool === 'gentle-shell' ? 'Gentle Shell' : tool === 'vibe' ? 'Mistral Vibe' : tool === 'devin' ? 'Devin' : 'Codex';
     const ageText = (since) => Date.now() - since < 60_000 ? 'just now' : shortDur(Date.now() - since) + ' ago';
     // A session's title is the main label and the project folder goes under it: Claude Code sends it only while
     // Settings › Claude Code › "Show session titles on the phone" is on, OpenCode only while "Show OpenCode session
@@ -1004,6 +1004,22 @@ W.sessions = {
         panel.append(list);
       }
       if (s.tool === 'claude') stopConversation = conversationSection(panel, s);
+      // the permission prompts this session sent to the phone and how each ended, from the agent's history
+      // (the same details the cards carried). Fetched once when the panel opens; a prompt whose agent cannot be
+      // tied to a watched chat simply has no entries.
+      api('/approvals/history', 'GET', 5000).then((d) => {
+        if (!backdrop.isConnected) return;
+        const items = (d.items || []).filter((e) => e.sessionRef === s.id).slice(0, 12);
+        if (!items.length) return;
+        const outcomeKeys = { allow: 's.approvals.outcome.allow', deny: 's.approvals.outcome.deny', always: 's.approvals.outcome.always',
+          skip: 's.approvals.outcome.skip', done: 's.approvals.outcome.done', expired: 's.approvals.outcome.expired',
+          cancelled: 's.approvals.outcome.cancelled', computer: 's.approvals.outcome.computer', 'no-phone': 's.approvals.outcome.noPhone' };
+        const rows = items.map((e) => h('div', 'conv-step',
+          h('span', 'cs-t', e.tool || e.source),
+          h('span', 'cs-d', [outcomeKeys[e.outcome] ? t(outcomeKeys[e.outcome]) : e.outcome, e.detail].filter(Boolean).join(' — ')),
+          h('span', 'cs-a', ageText(e.at))));
+        panel.append(h('div', 'session-section', tp('Permission requests')), h('div', 'session-conv', ...rows));
+      }).catch(() => {});
       backdrop.append(panel);
       document.body.append(backdrop);
       close.focus();

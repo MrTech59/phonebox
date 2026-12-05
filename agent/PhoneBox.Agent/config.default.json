@@ -42,6 +42,9 @@
   // Antigravity chats on the AI sessions widget (off by default)
   "antigravity": { "sessions": false, "shareSessionTitles": false },
   "vibe": { "sessions": false, "shareSessionTitles": false },
+  // Devin permission prompts on the phone (off by default; needs the PermissionRequest hook in the Devin user
+  // config.json, installed from Settings › General › AI coding agent permission prompts)
+  "devin": { "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90, "sessions": false, "shareSessionTitles": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)
   "codexBar": { "codexLiveQuota": false },
   // llama-swap (the local LLM router) stats on the phone: its address (empty = off) and the poll interval in seconds

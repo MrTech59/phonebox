@@ -25,6 +25,7 @@ internal static class CodexBar
         ["codex"] = "Codex",
         ["antigravity"] = "Antigravity",
         ["cursor"] = "Cursor",
+        ["devin"] = "Devin",
         ["copilot"] = "Copilot",
         ["gemini"] = "Gemini",
         ["windsurf"] = "Windsurf",
